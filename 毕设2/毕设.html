@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>有风壁纸 - YouFeng Wallpaper</title>
+    <!-- 引入核心库 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@100;300;400;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #000;
+            color: #fff;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* 核心视觉：黑白渐变文字 */
+        .text-gradient {
+            background: linear-gradient(to bottom, #ffffff 15%, #666666 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: inline-block;
+        }
+
+        /* 隐藏滚动条 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 页面切换动画 */
+        .page-transition {
+            animation: slideUp 0.6s cubic-bezier(0.2, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass-nav {
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .wallpaper-card {
+            transition: all 0.5s ease;
+        }
+        .wallpaper-card:hover {
+            transform: translateY(-8px);
+        }
+
+        .logo-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 9999px;
+        }
+
+        .modal-overlay {
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(15px);
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        // --- 1. 静态数据配置 ---
+        const CATEGORIES = [
+            { id: 'nature', name: '自然风景', icon: 'wind' },
+            { id: 'tech', name: '炫酷科技', icon: 'cpu' },
+            { id: 'minimalist', name: '极简主义', icon: 'box' },
+            { id: 'anime', name: '动漫壁纸', icon: 'sparkles' },
+            { id: 'live', name: '动态壁纸', icon: 'play' },
+        ];
+
+        const WALLPAPERS_DB = [
+            { id: 1, title: '静谧雨窗', category: 'nature', file: '自然 (1).jpg', author: 'YouFeng', type: 'image' },
+            { id: 2, title: '雪山草甸', category: 'nature', file: '自然 (2).jpg', author: 'YouFeng', type: 'image' },
+            { id: 3, title: '云巅之径', category: 'nature', file: '自然 (3).jpg', author: 'YouFeng', type: 'image' },
+            { id: 4, title: '苍翠参天', category: 'nature', file: '自然 (4).jpg', author: 'YouFeng', type: 'image' },
+            { id: 5, title: '樱花咖啡', category: 'nature', file: '自然 (5).jpg', author: 'YouFeng', type: 'image' },
+            { id: 6, title: '幻月之樱', category: 'tech', file: '炫酷 (1).jpg', author: 'TechArt', type: 'image' },
+            { id: 7, title: '缄默荆棘', category: 'tech', file: '炫酷 (2).jpg', author: 'TechArt', type: 'image' },
+            { id: 8, title: '无限进步', category: 'tech', file: '炫酷 (3).jpg', author: 'TechArt', type: 'image' },
+            { id: 9, title: '都市启示', category: 'tech', file: '炫酷 (4).jpg', author: 'TechArt', type: 'image' },
+            { id: 10, title: '雨夜都市', category: 'tech', file: '炫酷 (5).jpg', author: 'TechArt', type: 'image' },
+            { id: 11, title: '柔光地平', category: 'minimalist', file: '极简 (1).jpg', author: 'Simple', type: 'image' },
+            { id: 12, title: '永恒印记', category: 'minimalist', file: '极简 (2).jpg', author: 'Simple', type: 'image' },
+            { id: 13, title: '数字深渊', category: 'minimalist', file: '极简 (3).jpg', author: 'Simple', type: 'image' },
+            { id: 14, title: '孤岛萌动', category: 'minimalist', file: '极简 (4).jpg', author: 'Simple', type: 'image' },
+            { id: 15, title: '波纹律动', category: 'minimalist', file: '极简 (5).jpg', author: 'Simple', type: 'image' },
+            { id: 16, title: '森林营地', category: 'anime', file: '动漫 (1).jpg', author: 'AnimeVibe', type: 'image' },
+            { id: 17, title: '小新收纳', category: 'anime', file: '动漫 (2).jpg', author: 'AnimeVibe', type: 'image' },
+            { id: 18, title: '素描少女', category: 'anime', file: '动漫 (3).jpg', author: 'AnimeVibe', type: 'image' },
+            { id: 19, title: '朱迪尼克', category: 'anime', file: '动漫 (4).jpg', author: 'AnimeVibe', type: 'image' },
+            { id: 20, title: '治愈樱花', category: 'anime', file: '动漫 (5).jpg', author: 'AnimeVibe', type: 'image' },
+            // 动态壁纸资源
+            { id: 101, title: '赛博之瞳', category: 'live', file: '动态 (3).mp4', author: 'LiveArt', type: 'video' },
+            { id: 102, title: '猫咪少女', category: 'live', file: '动态 (2).mp4', author: 'VibeFlow', type: 'video' },
+            { id: 103, title: '暗影之视', category: 'live', file: '动态（5）.mp4', author: 'Shadow', type: 'video' },
+            { id: 104, title: '寒光深处', category: 'live', file: '动态（3）.mp4', author: 'Frost', type: 'video' },
+            { id: 105, title: '碎片记忆', category: 'live', file: '动态 (1).mp4', author: 'Memory', type: 'video' },
+        ];
+
+        // --- 2. 独立功能组件 ---
+        const SafeIcon = ({ name, size = 20, className = "" }) => {
+            useEffect(() => { if (window.lucide) window.lucide.createIcons(); }, [name]);
+            return <i data-lucide={name} className={className} style={{ width: size, height: size }}></i>;
+        };
+
+        const WallpaperCard = ({ wp, onSelect, onDownload }) => (
+            <div className="wallpaper-card group">
+                <div className="relative aspect-[3/4] overflow-hidden rounded-[35px] border border-white/5 cursor-pointer bg-zinc-900 shadow-2xl" onClick={() => onSelect(wp)}>
+                    {wp.type === 'video' ? (
+                        <video 
+                            src={wp.file} 
+                            muted 
+                            loop 
+                            playsInline
+                            className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
+                            onMouseEnter={(e) => e.target.play()}
+                            onMouseLeave={(e) => { e.target.pause(); e.target.currentTime = 0; }}
+                        />
+                    ) : (
+                        <img 
+                            src={wp.file} 
+                            className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105" 
+                            alt={wp.title} 
+                            onError={(e) => { e.target.src="https://images.unsplash.com/photo-1493246507139-91e8bef99c02?w=800"; }} 
+                        />
+                    )}
+                    {wp.type === 'video' && (
+                        <div className="absolute top-6 right-6 p-2 rounded-full bg-black/40 backdrop-blur-md border border-white/10">
+                            <SafeIcon name="play" size={14} className="text-white" />
+                        </div>
+                    )}
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <button onClick={(e) => {e.stopPropagation(); onDownload(wp);}} className="bg-white text-black px-8 py-2.5 rounded-full text-[12px] font-black tracking-[0.4em] uppercase shadow-2xl">获取资源</button>
+                    </div>
+                </div>
+                <div className="mt-5 px-2 text-center md:text-left">
+                    <h3 className="text-lg font-bold tracking-tight text-gradient group-hover:from-white transition-all uppercase">{wp.title}</h3>
+                    <p className="text-[12px] uppercase tracking-widest text-zinc-600 mt-1">{CATEGORIES.find(c => c.id === wp.category)?.name} · {wp.author}</p>
+                </div>
+            </div>
+        );
+
+        const JoinModal = ({ isOpen, onClose, onSubmit }) => {
+            if (!isOpen) return null;
+            return (
+                <div className="fixed inset-0 z-[500] flex items-center justify-center p-6 modal-overlay">
+                    <div className="bg-zinc-900 w-full max-w-lg rounded-[40px] border border-white/10 p-10 relative space-y-10 shadow-2xl">
+                        <button onClick={onClose} className="absolute right-8 top-8 text-zinc-500 hover:text-white transition-all">
+                            <SafeIcon name="x" size={24} />
+                        </button>
+                        <div className="space-y-2 text-center">
+                            <h2 className="text-3xl font-black tracking-tighter text-gradient uppercase">入会申请</h2>
+                            <p className="text-zinc-500 text-[12px] tracking-widest uppercase">请填写以下信息，我们将尽快联系您</p>
+                        </div>
+                        <form onSubmit={onSubmit} className="space-y-8 text-[12px]">
+                            <div className="space-y-3">
+                                <label className="text-zinc-400 uppercase tracking-widest ml-1">1. 喜欢什么类型的壁纸？</label>
+                                <input className="w-full bg-zinc-800/50 border border-white/5 rounded-2xl p-4 focus:border-white focus:outline-none transition-all text-[14px]" placeholder="如：极简、动态、赛博..." required />
+                            </div>
+                            <div className="space-y-3">
+                                <label className="text-zinc-400 uppercase tracking-widest ml-1">2. 为什么想加入有风？</label>
+                                <textarea rows="2" className="w-full bg-zinc-800/50 border border-white/5 rounded-2xl p-4 focus:border-white focus:outline-none transition-all text-[14px] no-scrollbar" placeholder="说出您的理由..." required></textarea>
+                            </div>
+                            <div className="space-y-3">
+                                <label className="text-zinc-400 uppercase tracking-widest ml-1">3. 请留下您的联系方式</label>
+                                <input className="w-full bg-zinc-800/50 border border-white/5 rounded-2xl p-4 focus:border-white focus:outline-none transition-all text-[14px]" placeholder="微信 / 邮箱 / 手机号" required />
+                            </div>
+                            <button type="submit" className="w-full bg-white text-black font-black py-5 rounded-full tracking-[0.6em] uppercase hover:bg-zinc-200 transition-all text-[12px] shadow-2xl">提交申请</button>
+                        </form>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- 3. 主程序 App ---
+        function App() {
+            const [view, setView] = useState('home'); 
+            const [user, setUser] = useState(null);
+            const [downloadQuota, setDownloadQuota] = useState(0); 
+            const [searchQuery, setSearchQuery] = useState("");
+            const [activeCategory, setActiveCategory] = useState(null);
+            const [activeWp, setActiveWp] = useState(null);
+            const [toast, setToast] = useState(null);
+            const [history, setHistory] = useState([]); 
+            const [showJoinModal, setShowJoinModal] = useState(false);
+            const [feedbacks, setFeedbacks] = useState([
+                { id: 1, user: "乘风", content: "壁纸质量很高，希望多更新一些极简风格的。", time: "1小时前" },
+                { id: 2, user: "用户123", content: "我喜欢这些动漫壁纸", time: "昨天" }
+            ]);
+
+            const showToast = useCallback((msg) => {
+                setToast(msg);
+                setTimeout(() => setToast(null), 3000);
+            }, []);
+
+            const triggerSearch = (e) => {
+                if(e) e.preventDefault();
+                const q = searchQuery.trim();
+                if(!q) return;
+                const match = CATEGORIES.find(c => c.name.includes(q) || q.includes(c.name));
+                if(match) {
+                    setActiveCategory(match.id);
+                    setView('category');
+                    showToast(`正在跳转至 [${match.name}]`);
+                } else {
+                    setActiveCategory(null);
+                    setView('explore');
+                }
+            };
+
+            const downloadImg = (wp) => {
+                if(!user) { setView('login'); showToast("请先登录通行证"); return; }
+                if (downloadQuota <= 0) {
+                    showToast("下载配额已耗尽，请参加有风计划");
+                    setView('profile');
+                    return;
+                }
+                setDownloadQuota(prev => prev - 1);
+                showToast(`提取成功: ${wp.title} (剩余 ${downloadQuota - 1} 次)`);
+                const link = document.createElement('a');
+                link.href = wp.file;
+                link.download = wp.file;
+                link.click();
+            };
+
+            const selectWallpaper = (wp) => { 
+                setActiveWp(wp); 
+                setView('detail'); 
+                setHistory(prev => {
+                    const filtered = prev.filter(item => item.id !== wp.id);
+                    return [wp, ...filtered].slice(0, 12);
+                });
+            };
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                setUser({name: 'Admin'});
+                setDownloadQuota(10); 
+                setView('home');
+                showToast("欢迎回来，获赠 10 次下载配额");
+            };
+
+            const handleLogout = () => { setUser(null); setView('home'); setDownloadQuota(0); setHistory([]); };
+
+            const handleFeedbackSubmit = (e) => {
+                e.preventDefault();
+                const email = e.target.email.value;
+                const content = e.target.content.value;
+                const newMsg = { id: Date.now(), user: email.split('@')[0] || "访客", content: content, time: "刚刚" };
+                setFeedbacks([newMsg, ...feedbacks]);
+                e.target.reset();
+                showToast("感谢反馈！");
+            };
+
+            const handleJoinSubmit = (e) => {
+                e.preventDefault();
+                setShowJoinModal(false);
+                showToast("申请已提交，请留意后续通知");
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col bg-black text-white selection:bg-white selection:text-black">
+                    {/* 导航栏 */}
+                    <nav className="fixed top-0 w-full z-50 glass-nav border-b border-white/5 px-8 py-5 flex justify-between items-center">
+                        <div className="flex items-center gap-3 cursor-pointer group" onClick={() => {setView('home'); setActiveCategory(null);}}>
+                            <div className="w-10 h-10 overflow-hidden rounded-full flex items-center justify-center bg-white shadow-lg">
+                                <img src="图标.jpg" alt="Logo" className="logo-img" onError={(e) => { e.target.style.display='none' }} />
+                            </div>
+                            <span className="text-xl font-black tracking-widest text-gradient uppercase">有风壁纸</span>
+                        </div>
+                        <div className="hidden md:flex items-center gap-10 text-[12px] font-light tracking-[0.3em] uppercase">
+                            {['首页', '浏览', '关于', '帮助', '联系'].map((name, idx) => {
+                                const v = ['home', 'explore', 'about', 'help', 'contact'][idx];
+                                return (
+                                    <button key={v} onClick={() => {setView(v); setActiveCategory(null);}} className={`transition-all hover:text-white ${view === v ? 'text-white font-bold underline underline-offset-8 decoration-white/20' : 'text-zinc-500'}`}>
+                                        {name}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <div>
+                            {user ? (
+                                <div className="flex items-center gap-5">
+                                    <div onClick={() => setView('profile')} className="w-8 h-8 rounded-full border border-white/10 overflow-hidden cursor-pointer hover:border-zinc-400 transition-all shadow-xl">
+                                        <img src="图标.jpg" alt="User" className="logo-img" />
+                                    </div>
+                                    <button onClick={handleLogout} className="text-zinc-600 hover:text-red-500 transition-colors"><SafeIcon name="log-out" size={18}/></button>
+                                </div>
+                            ) : (
+                                <button onClick={() => setView('login')} className="border border-white/10 hover:border-white text-white px-7 py-2 rounded-full text-[12px] tracking-widest uppercase transition-all">登 录</button>
+                            )}
+                        </div>
+                    </nav>
+
+                    <main className="flex-grow pt-24">
+                        {view === 'home' && (
+                            <div className="page-transition">
+                                <div className="relative h-[90vh] flex flex-col items-center justify-center text-center px-6 -mt-24">
+                                    <div className="absolute inset-0 -z-10">
+                                        <img src="自然 (4).jpg" className="w-full h-full object-cover opacity-30 blur-sm scale-110" />
+                                        <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/40 to-black"></div>
+                                    </div>
+                                    <h1 className="text-6xl md:text-[120px] font-black leading-none tracking-tighter text-gradient mb-8 uppercase">有风壁纸<br/>YOUFENG WALLPAPER</h1>
+                                    <p className="text-zinc-500 tracking-[0.6em] mb-12 uppercase text-[12px] md:text-xs">让 灵 感 在 屏 幕 上 自 由 呼 吸</p>
+                                    <form onSubmit={triggerSearch} className="relative w-full max-w-xl">
+                                        <input type="text" placeholder="输入分类名(如：动态壁纸)或关键词..." className="w-full bg-transparent border-b border-white/10 px-4 py-5 text-center text-white focus:outline-none focus:border-white transition-all tracking-widest text-[14px]" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                                        <button type="submit" className="absolute right-0 top-1/2 -translate-y-1/2 text-zinc-600 hover:text-white transition-colors"><SafeIcon name="search" size={22} /></button>
+                                    </form>
+                                </div>
+                                <div className="max-w-7xl mx-auto px-8 py-24">
+                                    <h2 className="text-3xl font-bold tracking-tighter text-gradient mb-16 uppercase text-center md:text-left">最新收录 / Recent</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-14">
+                                        {[...WALLPAPERS_DB.slice(0, 3), ...WALLPAPERS_DB.slice(20, 23)].map(wp => <WallpaperCard key={wp.id} wp={wp} onSelect={selectWallpaper} onDownload={downloadImg} />)}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {(view === 'explore' || view === 'category') && (
+                            <div className="max-w-7xl mx-auto px-8 pt-10 pb-32 page-transition">
+                                <div className="flex flex-col md:flex-row justify-between items-baseline gap-8 mb-20">
+                                    <h1 className="text-6xl font-black tracking-tighter text-gradient uppercase">{activeCategory ? CATEGORIES.find(c => c.id === activeCategory)?.name : '全部壁纸'}</h1>
+                                    <div className="flex gap-8 text-[12px] tracking-widest uppercase overflow-x-auto no-scrollbar pb-2">
+                                        <button onClick={() => {setActiveCategory(null); setSearchQuery("");}} className={!activeCategory ? 'text-white border-b border-white' : 'text-zinc-600 hover:text-white'}>全部</button>
+                                        {CATEGORIES.map(c => ( <button key={c.id} onClick={() => setActiveCategory(c.id)} className={activeCategory === c.id ? 'text-white border-b border-white' : 'text-zinc-600 hover:text-white whitespace-nowrap'}>{c.name}</button> ))}
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-14">
+                                    {(activeCategory ? WALLPAPERS_DB.filter(w => w.category === activeCategory) : WALLPAPERS_DB.filter(w => w.title.includes(searchQuery))).map(wp => <WallpaperCard key={wp.id} wp={wp} onSelect={selectWallpaper} onDownload={downloadImg} />)}
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'detail' && activeWp && (
+                            <div className="max-w-7xl mx-auto px-8 pt-10 pb-32 page-transition text-[12px]">
+                                <button onClick={() => setView('explore')} className="mb-12 text-zinc-600 hover:text-white flex items-center gap-2 text-[12px] uppercase tracking-[0.4em] transition-all"><SafeIcon name="chevron-left" size={14}/>返回列表</button>
+                                <div className="grid grid-cols-1 lg:grid-cols-5 gap-20">
+                                    <div className="lg:col-span-3 rounded-[50px] overflow-hidden bg-zinc-900 border border-white/5 shadow-2xl">
+                                        {activeWp.type === 'video' ? (
+                                            <video src={activeWp.file} autoPlay loop controls className="w-full h-full object-cover" />
+                                        ) : (
+                                            <img src={activeWp.file} className="w-full h-full object-cover" onError={(e) => e.target.src="https://images.unsplash.com/photo-1493246507139-91e8bef99c02?w=1200"} />
+                                        )}
+                                    </div>
+                                    <div className="lg:col-span-2 flex flex-col justify-center space-y-10 text-[12px]">
+                                        <div>
+                                            <h1 className="text-5xl font-black tracking-tighter text-gradient mb-4 uppercase">{activeWp.title}</h1>
+                                            <p className="text-zinc-500 tracking-[0.4em] uppercase font-bold">作者 / {activeWp.author}</p>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <button onClick={() => downloadImg(activeWp)} className="w-full bg-white text-black font-black py-5 rounded-full hover:bg-zinc-200 transition-all tracking-[0.4em] uppercase shadow-xl">获取资源</button>
+                                            <button className="w-full border border-white/10 text-white py-5 rounded-full hover:bg-white/5 transition-all tracking-[0.4em] uppercase text-zinc-500">收藏作品</button>
+                                            {user && <p className="text-center text-zinc-600 uppercase tracking-widest mt-2">剩余配额: {downloadQuota}</p>}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'about' && (
+                            <div className="max-w-4xl mx-auto px-8 pt-20 pb-32 page-transition text-[12px]">
+                                <h1 className="text-7xl font-black tracking-tighter text-gradient text-center mb-24 uppercase">关于有风</h1>
+                                <div className="space-y-20 border-l border-white/10 pl-12 text-[14px]">
+                                    <div className="space-y-6 text-[12px]">
+                                        <h2 className="uppercase tracking-[0.8em] text-zinc-600 font-bold">关于本站</h2>
+                                        <p className="text-zinc-400 font-light leading-[2.2] tracking-widest text-lg">这是一个致力于分享优质电脑壁纸的个人网站。从筛选、整理到发布，只为给你带来更舒适的视觉体验。不追求繁杂，只专注好看。愿每一次打开电脑，都能遇见喜欢的风景。</p>
+                                    </div>
+                                    <div className="space-y-6 text-[12px]">
+                                        <h2 className="uppercase tracking-[0.8em] text-zinc-600 font-bold">关于作者</h2>
+                                        <p className="text-zinc-400 font-light leading-[2.2] tracking-widest text-lg">有风，一个热爱设计、喜欢干净桌面的普通人。因为热爱，所以坚持。希望有风壁纸，可以给你的生活多一点仪式感。</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'help' && (
+                            <div className="max-w-4xl mx-auto px-8 pt-20 pb-32 page-transition text-[12px]">
+                                <h1 className="text-7xl font-black tracking-tighter text-gradient text-center mb-24 uppercase">帮助中心</h1>
+                                <div className="space-y-24 text-[12px]">
+                                    {[
+                                        { t: "一、下载相关", items: [["壁纸如何下载？", "点击壁纸 → 进入详情页 → 点击「获取资源」按钮。"], ["资源是否清晰？", "提供 4K 高清原图及超清动态原件。"]] },
+                                        { t: "二、使用设置", items: [["如何设为壁纸？", "下载图片/视频 → 右键 → 设置为桌面背景。动态壁纸需配合专用引擎。"]] }
+                                    ].map((s, idx) => (
+                                        <section key={idx} className="space-y-10 border-l border-white/10 pl-8">
+                                            <h2 className="uppercase tracking-[0.6em] text-zinc-600 font-bold">{s.t}</h2>
+                                            <div className="space-y-12">
+                                                {s.items.map((it, i) => (
+                                                    <div key={i} className="space-y-3">
+                                                        <h3 className="text-white font-bold tracking-widest text-lg">{it[0]}</h3>
+                                                        <p className="text-zinc-500 text-sm font-light leading-relaxed">{it[1]}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </section>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'contact' && (
+                            <div className="max-w-4xl mx-auto px-8 pt-20 pb-32 page-transition text-[12px]">
+                                <h1 className="text-7xl font-black tracking-tighter text-gradient text-center mb-20 uppercase">联系我们</h1>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-20">
+                                    <div className="space-y-10">
+                                        <h2 className="uppercase tracking-[0.6em] text-zinc-600 font-bold border-l-2 border-white pl-4 text-[12px]">意见反馈</h2>
+                                        <form onSubmit={handleFeedbackSubmit} className="space-y-8">
+                                            <div className="space-y-2">
+                                                <label className="text-zinc-500 uppercase tracking-widest text-[12px]">您的邮箱地址</label>
+                                                <input name="email" type="email" placeholder="example@youfeng.com" className="w-full bg-transparent border-b border-white/10 py-4 focus:outline-none focus:border-white transition-all text-[14px]" required />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <label className="text-zinc-500 uppercase tracking-widest text-[12px]">留言意见</label>
+                                                <textarea name="content" rows="4" placeholder="在这里写下您的想法或建议..." className="w-full bg-transparent border border-white/10 p-4 focus:outline-none focus:border-white transition-all text-[14px] rounded-2xl no-scrollbar" required></textarea>
+                                            </div>
+                                            <button type="submit" className="w-full bg-white text-black font-black py-5 rounded-full hover:bg-zinc-200 transition-all tracking-[0.5em] uppercase text-[12px]">提交反馈</button>
+                                        </form>
+                                    </div>
+                                    <div className="space-y-10">
+                                        <h2 className="uppercase tracking-[0.6em] text-zinc-600 font-bold border-l-2 border-white pl-4 text-[12px]">近期留言板</h2>
+                                        <div className="space-y-6 max-h-[400px] overflow-y-auto no-scrollbar pr-2">
+                                            {feedbacks.map(f => (
+                                                <div key={f.id} className="p-6 bg-white/5 rounded-3xl border border-white/5 space-y-3 shadow-xl">
+                                                    <div className="flex justify-between items-center text-[12px]">
+                                                        <span className="text-white font-bold tracking-widest">{f.user}</span>
+                                                        <span className="text-zinc-600 uppercase font-mono">{f.time}</span>
+                                                    </div>
+                                                    <p className="text-zinc-400 font-light leading-relaxed">{f.content}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'profile' && user && (
+                            <div className="max-w-7xl mx-auto px-8 pt-20 pb-32 page-transition text-[12px]">
+                                <div className="grid grid-cols-1 lg:grid-cols-4 gap-16">
+                                    <div className="lg:col-span-1 space-y-12 text-center lg:text-left">
+                                        <div className="flex flex-col items-center text-center space-y-6">
+                                            <div className="w-32 h-32 rounded-full border-2 border-white/10 p-1 shadow-2xl overflow-hidden bg-white">
+                                                <img src="图标.jpg" className="logo-img" alt="Avatar" />
+                                            </div>
+                                            <div>
+                                                <h2 className="text-2xl font-black text-gradient uppercase">艺术收藏家</h2>
+                                                <p className="text-zinc-600 tracking-widest mt-1 uppercase text-[12px] font-bold">Ordinary User</p>
+                                            </div>
+                                        </div>
+                                        <div className="border-t border-white/5 pt-8 space-y-4">
+                                            <div className="flex justify-between text-zinc-500 uppercase font-bold"><span>加入时间</span><span className="text-white uppercase">2026.3.4</span></div>
+                                            <div className="flex justify-between text-zinc-500 uppercase font-bold"><span>浏览历史</span><span className="text-white">{history.length}</span></div>
+                                            <div className="flex justify-between text-zinc-500 uppercase font-bold"><span>剩余配额</span><span className="text-white font-bold uppercase">{downloadQuota} 次</span></div>
+                                        </div>
+                                    </div>
+                                    <div className="lg:col-span-3 space-y-20">
+                                        <section className="p-10 rounded-[40px] bg-gradient-to-br from-white/5 to-transparent border border-white/10 relative overflow-hidden group shadow-2xl">
+                                            <div className="relative z-10 space-y-6">
+                                                <h2 className="text-3xl font-black tracking-tighter text-gradient uppercase">成为有风</h2>
+                                                <p className="text-zinc-400 leading-loose max-w-xl text-[14px]">加入「有风计划」，解锁无限次数的高清原图/视频下载权限。支持原创作者，维护纯净壁纸社区。</p>
+                                                <button onClick={() => setShowJoinModal(true)} className="bg-white text-black font-black px-10 py-4 rounded-full tracking-[0.5em] uppercase hover:bg-zinc-200 transition-all text-[12px] shadow-2xl">立即加入</button>
+                                            </div>
+                                            <SafeIcon name="wind" size={200} className="absolute -right-20 -bottom-20 text-white/5 group-hover:text-white/10 transition-all duration-1000" />
+                                        </section>
+                                        <section className="space-y-12">
+                                            <div className="flex justify-between items-end border-b border-white/5 pb-4">
+                                                <h2 className="text-[12px] uppercase tracking-[0.8em] text-zinc-600 font-bold border-l-2 border-white pl-4 text-[12px]">浏览记录</h2>
+                                                <button onClick={() => setHistory([])} className="text-zinc-600 hover:text-white transition-all uppercase text-[12px] font-bold">清空记录</button>
+                                            </div>
+                                            {history.length > 0 ? (
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10">
+                                                    {history.map(wp => (
+                                                        <div key={`hist-${wp.id}`} className="group space-y-4">
+                                                            <div className="relative aspect-video overflow-hidden rounded-3xl border border-white/5 cursor-pointer shadow-xl" onClick={() => selectWallpaper(wp)}>
+                                                                {wp.type === 'video' ? (
+                                                                    <video src={wp.file} muted loop className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700" onMouseEnter={e => e.target.play()} onMouseLeave={e => {e.target.pause(); e.target.currentTime = 0;}} />
+                                                                ) : (
+                                                                    <img src={wp.file} className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700" alt={wp.title} />
+                                                                )}
+                                                            </div>
+                                                            <h3 className="font-bold text-zinc-500 group-hover:text-white transition-all text-center uppercase text-[12px]">{wp.title}</h3>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <div className="py-20 text-center text-zinc-800 tracking-widest italic uppercase font-bold">暂无浏览痕迹</div>
+                                            )}
+                                        </section>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'login' && (
+                            <div className="min-h-screen flex items-center justify-center px-8 page-transition -mt-24">
+                                <div className="max-w-3xl w-full space-y-20 text-center">
+                                    <div className="flex items-center justify-center gap-8">
+                                        <div className="w-20 h-20 p-2 rounded-full border border-white/10 overflow-hidden bg-white shadow-2xl">
+                                            <img src="图标.jpg" alt="Logo" className="logo-img" />
+                                        </div>
+                                        <h2 className="text-5xl md:text-7xl font-black tracking-tighter text-gradient uppercase">有风wallpaper</h2>
+                                    </div>
+                                    <form className="max-w-md mx-auto space-y-10" onSubmit={handleLogin}>
+                                        <div className="space-y-6">
+                                            <input className="w-full bg-transparent border-b border-white/10 px-4 py-4 text-center text-white focus:outline-none focus:border-white transition-all tracking-[0.3em] text-[14px]" placeholder="账号" required />
+                                            <input type="password" title="password" className="w-full bg-transparent border-b border-white/10 px-4 py-4 text-center text-white focus:outline-none focus:border-white transition-all tracking-[0.3em] text-[14px]" placeholder="密码" required />
+                                        </div>
+                                        <button type="submit" className="w-full bg-white text-black py-5 rounded-full font-black tracking-[0.8em] text-[12px] hover:bg-zinc-200 transition-all uppercase shadow-2xl">登 录</button>
+                                    </form>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    <footer className="bg-black border-t border-white/5 py-24 px-12 mt-20 text-[12px]">
+                        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-20">
+                            <div className="md:col-span-2 space-y-10">
+                                <div className="flex items-center gap-4">
+                                    <div className="w-10 h-10 overflow-hidden rounded-full bg-white shadow-xl">
+                                        <img src="图标.jpg" alt="Footer Logo" className="logo-img" />
+                                    </div>
+                                    <span className="text-2xl font-black tracking-widest text-gradient uppercase">YouFeng Wallpaper</span>
+                                </div>
+                                <p className="text-zinc-600 leading-relaxed max-w-md font-light tracking-widest leading-[1.8] uppercase">捕捉光影，定格灵感。让您的每一块屏幕都充满艺术气息。</p>
+                            </div>
+                            <div className="space-y-8 uppercase font-bold">
+                                <h4 className="tracking-[0.6em] text-zinc-500">导航</h4>
+                                <ul className="text-zinc-600 space-y-5 font-medium tracking-widest">
+                                    <li className="hover:text-white cursor-pointer transition-colors" onClick={() => setView('home')}>首页</li>
+                                    <li className="hover:text-white cursor-pointer transition-colors" onClick={() => setView('explore')}>发现</li>
+                                    <li className="hover:text-white cursor-pointer transition-colors" onClick={() => setView('contact')}>联系</li>
+                                </ul>
+                            </div>
+                            <div className="space-y-8 uppercase font-bold text-[12px]">
+                                <h4 className="tracking-[0.6em] text-zinc-500">声明</h4>
+                                <p className="text-zinc-700 leading-loose tracking-widest">本站所有作品仅供个人学习审美使用。版权归原作者所有。</p>
+                            </div>
+                        </div>
+                    </footer>
+
+                    <JoinModal 
+                        isOpen={showJoinModal} 
+                        onClose={() => setShowJoinModal(false)} 
+                        onSubmit={handleJoinSubmit} 
+                    />
+
+                    {toast && (
+                        <div className="fixed bottom-12 right-12 bg-white text-black px-10 py-5 rounded-full font-black text-[12px] tracking-[0.4em] shadow-2xl z-[1000] uppercase border border-black/10">
+                            {toast}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
